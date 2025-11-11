@@ -61,6 +61,20 @@
 <head>
  <meta charset="UTF-8">
  <title>Edit Student</title>
+ 
+ <script>
+  function submitFormOnce(f){
+    var btn=f.querySelector('button[type="submit"]');
+    if(btn){ btn.disabled=true; btn.textContent='Processing...'; }
+    return true;
+  }
+  window.addEventListener('DOMContentLoaded', function(){
+    setTimeout(function(){
+      var el=document.querySelector('.error'); if(el) el.style.display='none';
+    },3000);
+  });
+</script>
+
  <style>
  /* Copy CSS từ add_student.jsp và dán vào đây */
  body {
@@ -129,7 +143,8 @@
  </div>
  <% } %>
 
- <form action="process_edit.jsp" method="POST">
+ <form action="process_edit.jsp" method="POST" onsubmit="return submitFormOnce(this)">
+
 
  <%-- Thêm ID vào form (nhưng ẩn đi) --%>
  <input type="hidden" name="id" value="<%= studentId %>">
