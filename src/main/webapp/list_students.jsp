@@ -1,8 +1,10 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="java.sql.*, java.net.URLEncoder, java.util.regex.*"%>
+<%@ page import="java.sql.*" %>
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="java.util.regex.*" %>
 
-<%!-- ===== Helper: highlight keyword (case-insensitive, safe) ===== --%>
-<%! 
+<%-- ===== Helper: highlight keyword (case-insensitive, safe) ===== --%>
+<%!
 private static String highlightTerm(String text, String kw){
     if (text == null) return "N/A";
     if (kw == null || kw.trim().isEmpty()) return text;
@@ -11,13 +13,12 @@ private static String highlightTerm(String text, String kw){
         Matcher m = p.matcher(text);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
-            // Giữ nguyên phần đã khớp, bọc <mark>, tránh lỗi ký tự đặc biệt trong replacement
             m.appendReplacement(sb, "<mark>" + Matcher.quoteReplacement(m.group()) + "</mark>");
         }
         m.appendTail(sb);
         return sb.toString();
-    } catch (Exception e) { 
-        return text; 
+    } catch (Exception e) {
+        return text;
     }
 }
 %>
@@ -61,7 +62,6 @@ private static String highlightTerm(String text, String kw){
         }
         .pagination strong { background:#007bff; color:#fff; border-color:#007bff; }
 
-        /* Màu highlight của keyword */
         mark { background: #fff59d; padding: 0 2px; border-radius: 2px; }
 
         @media (max-width: 768px) {
@@ -84,7 +84,7 @@ private static String highlightTerm(String text, String kw){
 
     <!-- Search -->
     <form action="list_students.jsp" method="GET" class="search-form">
-        <input type="text" name="keyword" placeholder="Search by name, code, or major..."
+        <input type="text" name="keyword" placeholder="Search by name, code, email or major..."
                value="<%= request.getParameter("keyword") != null ? request.getParameter("keyword") : "" %>" />
         <button type="submit">Search</button>
         <% if (request.getParameter("keyword") != null && !request.getParameter("keyword").trim().isEmpty()) { %>
@@ -137,11 +137,13 @@ private static String highlightTerm(String text, String kw){
                 "SELECT COUNT(*) FROM students " +
                 "WHERE LOWER(full_name) LIKE ? " +
                 "   OR LOWER(student_code) LIKE ? " +
+                "   OR LOWER(COALESCE(email,'')) LIKE ? " +
                 "   OR LOWER(COALESCE(major,'')) LIKE ?"
             );
             countStmt.setString(1, p);
             countStmt.setString(2, p);
             countStmt.setString(3, p);
+            countStmt.setString(4, p);
 
             // List
             listStmt = conn.prepareStatement(
@@ -149,14 +151,16 @@ private static String highlightTerm(String text, String kw){
                 "FROM students " +
                 "WHERE LOWER(full_name) LIKE ? " +
                 "   OR LOWER(student_code) LIKE ? " +
+                "   OR LOWER(COALESCE(email,'')) LIKE ? " +
                 "   OR LOWER(COALESCE(major,'')) LIKE ? " +
                 "ORDER BY id DESC LIMIT ? OFFSET ?"
             );
-            listStmt.setString(1, p);       // full_name
-            listStmt.setString(2, p);       // student_code
-            listStmt.setString(3, p);       // major
-            listStmt.setInt(4, recordsPerPage);
-            listStmt.setInt(5, offset);
+            listStmt.setString(1, p);  // full_name
+            listStmt.setString(2, p);  // student_code
+            listStmt.setString(3, p);  // email
+            listStmt.setString(4, p);  // major
+            listStmt.setInt(5, recordsPerPage);
+            listStmt.setInt(6, offset);
 
         } else {
             // Count all
@@ -241,7 +245,9 @@ private static String highlightTerm(String text, String kw){
 
     <script>
       // Auto-hide messages sau 3 giây
-      setTimeout(function(){ document.querySelectorAll('.message').forEach(el=>el.style.display='none'); },3000);
+      setTimeout(function(){
+        document.querySelectorAll('.message').forEach(function(el){ el.style.display='none'; });
+      },3000);
     </script>
 </body>
 </html>
