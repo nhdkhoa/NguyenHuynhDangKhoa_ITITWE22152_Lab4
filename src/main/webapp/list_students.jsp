@@ -1,5 +1,5 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="java.sql.*,java.net.URLEncoder"%>
+<%@ page import="java.sql.*, java.net.URLEncoder"%>
 <!DOCTYPE html>
 <html>
 <head>
@@ -38,6 +38,7 @@
             text-decoration:none; background:#fff; color:#007bff;
         }
         .pagination strong { background:#007bff; color:#fff; border-color:#007bff; }
+
         @media (max-width: 768px) {
             table { font-size: 12px; }
             th, td { padding: 8px; }
@@ -58,7 +59,7 @@
 
     <!-- Search -->
     <form action="list_students.jsp" method="GET" class="search-form">
-        <input type="text" name="keyword" placeholder="Search by name or code..."
+        <input type="text" name="keyword" placeholder="Search by name, code, or major..."
                value="<%= request.getParameter("keyword") != null ? request.getParameter("keyword") : "" %>" />
         <button type="submit">Search</button>
         <% if (request.getParameter("keyword") != null && !request.getParameter("keyword").trim().isEmpty()) { %>
@@ -103,33 +104,40 @@
                 "Kiran2k4@"
         );
 
-        // Count
         if (keyword != null && !keyword.trim().isEmpty()) {
+            String p = "%" + keyword.trim().toLowerCase() + "%";
+
+            // Count
             countStmt = conn.prepareStatement(
-                "SELECT COUNT(*) FROM students WHERE full_name LIKE ? OR student_code LIKE ?"
+                "SELECT COUNT(*) FROM students " +
+                "WHERE LOWER(full_name) LIKE ? " +
+                "   OR LOWER(student_code) LIKE ? " +
+                "   OR LOWER(COALESCE(major,'')) LIKE ?"
             );
-            String p = "%" + keyword.trim() + "%";
             countStmt.setString(1, p);
             countStmt.setString(2, p);
-        } else {
-            countStmt = conn.prepareStatement("SELECT COUNT(*) FROM students");
-        }
-        rsCount = countStmt.executeQuery();
-        if (rsCount.next()) totalRecords = rsCount.getInt(1);
+            countStmt.setString(3, p);
 
-        // List
-        if (keyword != null && !keyword.trim().isEmpty()) {
+            // List
             listStmt = conn.prepareStatement(
                 "SELECT id, student_code, full_name, email, major, created_at " +
-                "FROM students WHERE full_name LIKE ? OR student_code LIKE ? " +
+                "FROM students " +
+                "WHERE LOWER(full_name) LIKE ? " +
+                "   OR LOWER(student_code) LIKE ? " +
+                "   OR LOWER(COALESCE(major,'')) LIKE ? " +
                 "ORDER BY id DESC LIMIT ? OFFSET ?"
             );
-            String p = "%" + keyword.trim() + "%";
-            listStmt.setString(1, p);
-            listStmt.setString(2, p);
-            listStmt.setInt(3, recordsPerPage);
-            listStmt.setInt(4, offset);
+            listStmt.setString(1, p);       // full_name
+            listStmt.setString(2, p);       // student_code
+            listStmt.setString(3, p);       // major
+            listStmt.setInt(4, recordsPerPage);
+            listStmt.setInt(5, offset);
+
         } else {
+            // Count all
+            countStmt = conn.prepareStatement("SELECT COUNT(*) FROM students");
+
+            // List all
             listStmt = conn.prepareStatement(
                 "SELECT id, student_code, full_name, email, major, created_at " +
                 "FROM students ORDER BY id DESC LIMIT ? OFFSET ?"
@@ -137,6 +145,9 @@
             listStmt.setInt(1, recordsPerPage);
             listStmt.setInt(2, offset);
         }
+
+        rsCount = countStmt.executeQuery();
+        if (rsCount.next()) totalRecords = rsCount.getInt(1);
 
         rs = listStmt.executeQuery();
         while (rs.next()) {
