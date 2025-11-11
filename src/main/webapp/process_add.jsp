@@ -1,66 +1,74 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="java.sql.*" %>
+<%@ page import="java.sql.*,java.sql.Types"%>
 <%
- // Lấy dữ liệu từ form (add_student.jsp)
- String studentCode = request.getParameter("student_code");
- String fullName = request.getParameter("full_name");
- String email = request.getParameter("email");
- String major = request.getParameter("major");
+request.setCharacterEncoding("UTF-8");
 
- Connection conn = null;
- PreparedStatement pstmt = null;
+// Lấy dữ liệu từ form
+String studentCode = request.getParameter("student_code");
+String fullName    = request.getParameter("full_name");
+String email       = request.getParameter("email");
+String major       = request.getParameter("major");
 
- try {
- // Validation đơn giản
- if (studentCode == null || studentCode.trim().isEmpty() ||
- fullName == null || fullName.trim().isEmpty()) {
- response.sendRedirect("add_student.jsp?error=Required fields are missing!");
- return;
- }
+// --- Validation server-side ---
+if (studentCode == null || studentCode.trim().isEmpty()
+    || fullName == null || fullName.trim().isEmpty()) {
+    response.sendRedirect("add_student.jsp?error=Required fields are missing!");
+    return;
+}
+if (!studentCode.matches("[A-Z]{2}[0-9]{3,}")) {
+    response.sendRedirect("add_student.jsp?error=Student code must be 2 uppercase letters + 3+ digits");
+    return;
+}
+if (email != null && !email.trim().isEmpty()) {
+    if (!email.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+        response.sendRedirect("add_student.jsp?error=Invalid email format");
+        return;
+    }
+}
 
- Class.forName("com.mysql.cj.jdbc.Driver");
+Connection conn = null;
+PreparedStatement pstmt = null;
 
- conn = DriverManager.getConnection(
- "jdbc:mysql://localhost:3306/student_management",
- "root",
- "Kiran2k4@"
- );
+try {
+    Class.forName("com.mysql.cj.jdbc.Driver");
+    conn = DriverManager.getConnection(
+        "jdbc:mysql://localhost:3306/student_management", "root", "Kiran2k4@"
+    );
 
- String sql = "INSERT INTO students (student_code, full_name, email, major) VALUES (?, ?, ?, ?)";
+    String sql = "INSERT INTO students (student_code, full_name, email, major) VALUES (?, ?, ?, ?)";
+    pstmt = conn.prepareStatement(sql);
 
- pstmt = conn.prepareStatement(sql);
- pstmt.setString(1, studentCode);
- pstmt.setString(2, fullName);
- pstmt.setString(3, email);
- pstmt.setString(4, major);
+    pstmt.setString(1, studentCode.trim());
+    pstmt.setString(2, fullName.trim());
+    if (email == null || email.trim().isEmpty()) {
+        pstmt.setNull(3, Types.VARCHAR);
+    } else {
+        pstmt.setString(3, email.trim());
+    }
+    if (major == null || major.trim().isEmpty()) {
+        pstmt.setNull(4, Types.VARCHAR);
+    } else {
+        pstmt.setString(4, major.trim());
+    }
 
- int rowsAffected = pstmt.executeUpdate();
+    int rows = pstmt.executeUpdate();
+    if (rows > 0) {
+        response.sendRedirect("list_students.jsp?message=Student added successfully!");
+    } else {
+        response.sendRedirect("add_student.jsp?error=Failed to add student!");
+    }
 
- if (rowsAffected > 0) {
- // Thêm thành công, chuyển hướng về trang list với thông báo
- response.sendRedirect("list_students.jsp?message=Student added successfully!");
- } else {
- // Thêm thất bại
- response.sendRedirect("add_student.jsp?error=Failed to add student!");
- }
-
- } catch (ClassNotFoundException e) {
- response.sendRedirect("add_student.jsp?error=JDBC Driver not found!");
- e.printStackTrace();
- } catch (SQLException e) {
- // Xử lý lỗi trùng mã sinh viên (UNIQUE constraint)
- if (e.getErrorCode() == 1062) { // 1062 = Duplicate entry
- response.sendRedirect("add_student.jsp?error=Student code already exists!");
- } else {
- response.sendRedirect("add_student.jsp?error=Database error: " + e.getMessage());
- }
- e.printStackTrace();
- } finally {
- try {
- if (pstmt != null) pstmt.close();
- if (conn != null) conn.close();
- } catch (SQLException e) {
- e.printStackTrace();
- }
- }
+} catch (ClassNotFoundException e) {
+    response.sendRedirect("add_student.jsp?error=JDBC Driver not found!");
+} catch (SQLException e) {
+    // 1062: Duplicate entry (trùng student_code UNIQUE)
+    if (e.getErrorCode() == 1062) {
+        response.sendRedirect("add_student.jsp?error=Student code already exists!");
+    } else {
+        response.sendRedirect("add_student.jsp?error=Database error: " + e.getMessage());
+    }
+} finally {
+    try { if (pstmt != null) pstmt.close(); } catch (SQLException ignore) {}
+    try { if (conn != null) conn.close(); } catch (SQLException ignore) {}
+}
 %>
