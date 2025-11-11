@@ -1,5 +1,27 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="java.sql.*, java.net.URLEncoder"%>
+<%@ page import="java.sql.*, java.net.URLEncoder, java.util.regex.*"%>
+
+<%!-- ===== Helper: highlight keyword (case-insensitive, safe) ===== --%>
+<%! 
+private static String highlightTerm(String text, String kw){
+    if (text == null) return "N/A";
+    if (kw == null || kw.trim().isEmpty()) return text;
+    try {
+        Pattern p = Pattern.compile(Pattern.quote(kw), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher m = p.matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            // Giữ nguyên phần đã khớp, bọc <mark>, tránh lỗi ký tự đặc biệt trong replacement
+            m.appendReplacement(sb, "<mark>" + Matcher.quoteReplacement(m.group()) + "</mark>");
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    } catch (Exception e) { 
+        return text; 
+    }
+}
+%>
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -38,6 +60,9 @@
             text-decoration:none; background:#fff; color:#007bff;
         }
         .pagination strong { background:#007bff; color:#fff; border-color:#007bff; }
+
+        /* Màu highlight của keyword */
+        mark { background: #fff59d; padding: 0 2px; border-radius: 2px; }
 
         @media (max-width: 768px) {
             table { font-size: 12px; }
@@ -151,13 +176,17 @@
 
         rs = listStmt.executeQuery();
         while (rs.next()) {
+            String code  = rs.getString("student_code");
+            String name  = rs.getString("full_name");
+            String mail  = rs.getString("email");
+            String major = rs.getString("major");
 %>
             <tr>
                 <td><%= rs.getInt("id") %></td>
-                <td><%= rs.getString("student_code") %></td>
-                <td><%= rs.getString("full_name") %></td>
-                <td><%= rs.getString("email") != null ? rs.getString("email") : "N/A" %></td>
-                <td><%= rs.getString("major") != null ? rs.getString("major") : "N/A" %></td>
+                <td><%= highlightTerm(code,  keyword) %></td>
+                <td><%= highlightTerm(name,  keyword) %></td>
+                <td><%= highlightTerm(mail,  keyword) %></td>
+                <td><%= highlightTerm(major, keyword) %></td>
                 <td><%= rs.getTimestamp("created_at") %></td>
                 <td>
                     <a href="edit_student.jsp?id=<%= rs.getInt("id") %>" class="action-link">✏️ Edit</a>
@@ -212,9 +241,7 @@
 
     <script>
       // Auto-hide messages sau 3 giây
-      setTimeout(function(){
-        var msgs=document.querySelectorAll('.message'); msgs.forEach(function(m){ m.style.display='none'; });
-      },3000);
+      setTimeout(function(){ document.querySelectorAll('.message').forEach(el=>el.style.display='none'); },3000);
     </script>
 </body>
 </html>
